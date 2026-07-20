@@ -125,7 +125,13 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
         factory = getattr(TransformerConfig, opts.model_factory)
     except AttributeError:
         raise ValueError(f"Unknown model factory: {opts.model_factory}")
-    model_config = factory(vocab_size=tokenizer_config.padded_vocab_size())
+    # olmo3_* presets default attn_backend=flash_2 (needs the flash-attn wheel). Override to
+    # "torch" (PyTorch SDPA, works everywhere) when flash-attn isn't installed. Sliding-window
+    # is still honored by the torch backend; it's just slower than flash-attn.
+    fkwargs = {}
+    if opts.attn_backend:
+        fkwargs["attn_backend"] = opts.attn_backend
+    model_config = factory(vocab_size=tokenizer_config.padded_vocab_size(), **fkwargs)
 
     log.info(f"tokenizer={opts.tokenizer} train_paths={train_paths}")
     dataset_config = NumpyFSLDatasetConfig(
@@ -175,7 +181,13 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
             CheckpointerCallback(save_interval=1000, ephemeral_save_interval=250, save_async=True),
         )
         .with_callback("config_saver", ConfigSaverCallback())
-        .with_callback(
+    )
+
+    # Evaluators are opt-in. The held-out LM-loss evaluator needs a per-shard doc-index
+    # metadata file (.csv.gz) alongside the eval .npy — Dolma 3 shards ship this; the
+    # streamed c4/gpt2 example validation set does NOT, so keep --lm-eval off for c4 smoke.
+    if opts.lm_eval:
+        trainer_config = trainer_config.with_callback(
             "lm_evaluator",
             LMEvaluatorCallbackConfig(
                 eval_dataset=NumpyPaddedFSLDatasetConfig(
@@ -189,15 +201,17 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
                 eval_duration=Duration.steps(50),
             ),
         )
-        .with_callback(
+    # Downstream signal (hellaswag) — not just loss (2026 noise-floor lesson). Uses OLMo-core's
+    # own in-loop eval data bucket, independent of the training corpus.
+    if opts.downstream:
+        trainer_config = trainer_config.with_callback(
             "downstream_evaluator",
             DownstreamEvaluatorCallbackConfig(
-                tasks=["hellaswag"],  # downstream signal, not just loss (2026 noise-floor lesson)
+                tasks=["hellaswag"],
                 tokenizer=tokenizer_config,
                 eval_interval=opts.eval_interval,
             ),
         )
-    )
 
     config = ExperimentConfig(
         model=model_config,
@@ -236,6 +250,10 @@ def parser_args():
                    help="Any TransformerConfig classmethod. Ladder: olmo3_60M/190M/370M/1B.")
     p.add_argument("--tokenizer", type=str, default="gpt2", choices=["gpt2", "dolma2"],
                    help="gpt2 = fast smoke on c4; dolma2 = faithful OLMo3 flow on Dolma 3.")
+    p.add_argument("--attn-backend", type=str, default=None,
+                   choices=["flash_2", "flash_3", "flash_4", "torch", "te"],
+                   help="Override the olmo3 preset's flash_2 default. Use 'torch' (SDPA) if "
+                        "flash-attn isn't installed.")
     p.add_argument("--data-root", type=str, default=None)
     p.add_argument("--data-glob", type=str, nargs="*", default=None,
                    help="dolma2: shard paths under --data-root (fixed order = matched-arm contract).")
@@ -248,6 +266,11 @@ def parser_args():
     p.add_argument("--warmup-steps", type=int, default=100)
     p.add_argument("--max-steps", type=int, default=200, help="smoke default; raise for real runs.")
     p.add_argument("--eval-interval", type=int, default=100)
+    p.add_argument("--lm-eval", action="store_true",
+                   help="Attach held-out LM-loss evaluator (needs eval-shard .csv.gz metadata; "
+                        "use for Dolma3 runs, NOT the c4/gpt2 smoke).")
+    p.add_argument("--downstream", action="store_true",
+                   help="Attach hellaswag downstream evaluator (OLMo-core's own eval data).")
     p.add_argument("--seed", type=int, default=0,
                    help="init + data seed. Sweep this (>=3 values) to build the noise floor.")
     p.add_argument("--save-folder", type=str, default=None)
