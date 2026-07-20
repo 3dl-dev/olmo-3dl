@@ -38,6 +38,20 @@ Before launching: `nvidia-smi` to pick a genuinely free card. analyst0 usually s
 gpu0; default to **gpu1** to stay clear. For a matched-arm A/B, hold the lock and run
 **baseline on one card, treatment on the other** in a single locked session.
 
+## Hard-won lessons (2026-07-20 incident)
+
+Two mistakes that clobbered another agent's lock — do not repeat:
+
+1. **Never `rm -rf /tmp/gpu-lock` unconditionally.** Release only if the holder line names you
+   (`grep -q "^$WHO " /tmp/gpu-lock/holder`), exactly as `gpu_run.sh` does. A blind `rm` in a
+   cleanup step deleted VAT's lock 11s after it acquired it. If you must clear a *stale* lock,
+   verify staleness (owner.json mtime + no live proc) first, and announce the reclaim.
+2. **Multi-GPU / parallel runs MUST hold the box lock for the whole batch.** `run_floor_parallel.sh`
+   / `run_floor_recover.sh` launched `torchrun` directly on both cards, bypassing `gpu_run.sh`, so
+   they held no lock at all during the run — it only worked because VAT was CPU-only at the time.
+   A parallel batch should acquire the lock once (holder `gpus:0,1`), run, and release-if-holder on
+   exit (trap). TODO: wrap those scripts in a single acquire/release like `gpu_run.sh`.
+
 ## Storage (important)
 
 Root `/` is ~87% full (a few GB free) — **never** write weights/caches/tmp to root.
