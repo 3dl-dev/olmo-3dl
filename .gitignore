@@ -1,0 +1,14 @@
+# deps (not vendored — install ai2-olmo-core in a venv on the trainer)
+OLMo-core/
+.venv/
+__pycache__/
+*.pyc
+
+# data / weights / runs — never in git (and never on the trainer's root fs)
+data/
+checkpoints/
+*.npy
+*.pt
+wandb/
+runs/
+.ready/
