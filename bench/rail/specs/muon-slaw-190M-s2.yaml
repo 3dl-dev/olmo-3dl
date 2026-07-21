@@ -1,0 +1,5 @@
+name: muon-slaw-190M-s2
+gpus: 1
+image: olmo3-bench-v1
+outputs: muon-slaw-190M-s2
+command: python /opt/olmo-3dl/bench/train_olmo3.py muon-slaw-190M-s2 --model-factory olmo3_190M --attn-backend torch --max-steps 900 --warmup-steps 100 --downstream --eval-interval 300 --optimizer muon --muon-lr 0.0039 --muon-num-params 190000000 --seed 2 --save-folder /outputs

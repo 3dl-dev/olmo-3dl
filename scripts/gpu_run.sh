@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# DEPRECATED 2026-07-21 — the mkdir-lock convention is superseded by the GPU rail (leases
+#   via the `gpu` CLI). New batches: bench/rail/ — see docs/rail-migration.md. Kept for
+#   provenance of the 2026-07 floor + Muon runs.
 # Coordinated GPU run wrapper for the SHARED trainer (trainer.lan == mainframe).
 #
 # The trainer's two GPUs (gpu0 = RTX 3090 24GB, gpu1 = A4500 20GB) are shared with

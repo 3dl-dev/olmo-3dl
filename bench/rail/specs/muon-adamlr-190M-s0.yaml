@@ -1,0 +1,5 @@
+name: muon-adamlr-190M-s0
+gpus: 1
+image: olmo3-bench-v1
+outputs: muon-adamlr-190M-s0
+command: python /opt/olmo-3dl/bench/train_olmo3.py muon-adamlr-190M-s0 --model-factory olmo3_190M --attn-backend torch --max-steps 900 --warmup-steps 100 --downstream --eval-interval 300 --optimizer muon --muon-lr 1e-3 --muon-num-params 190000000 --seed 0 --save-folder /outputs

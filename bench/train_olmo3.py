@@ -115,6 +115,63 @@ def _resolve_data(opts):
     return tok, train_paths, eval_paths
 
 
+def _muon_scaling_lr(num_params: int) -> float:
+    """Ai2's Muon LR scaling law (OLMo-core 2026Q1 muon_ladder.py; CorpusID:270764838).
+
+        lr = 0.0047 * (N / 108e6) ** (-1/3)
+
+    Ai2 additionally halve it for a WSD schedule; our floor uses cosine, so we do NOT halve.
+    N here is the model's param count passed to their run-configurator. Used only as the
+    DEFAULT when --muon-lr is not given — override explicitly for a tuned run.
+    """
+    return 0.0047 * (num_params / 108_000_000.0) ** (-1.0 / 3.0)
+
+
+def _build_optim(opts):
+    """Return the optimizer config for the selected arm.
+
+    BASELINE (adamw): byte-for-byte the OLMo-core AdamW block the noise floor was run on.
+    MUON: swap in olmo_core.optim.MuonConfig (a Muon+AdamW hybrid — Muon on 2D hidden
+    matrices, AdamW on embeddings / norms / lm_head, handled internally by MuonConfig's
+    default_group_overrides; do NOT pass group_overrides, it raises). Everything else
+    (init, data order, seq-len, token budget, schedule, grad-clip) stays identical — the
+    matched-arm contract. MuonConfig requires olmo_core >= 2.5.0 AND the `dion` package;
+    it is imported lazily so the baseline arm still runs on 2.4.0 where Muon is absent.
+    """
+    if opts.optimizer == "adamw":
+        return AdamWConfig(
+            lr=opts.lr,
+            weight_decay=0.1,
+            betas=(0.9, 0.95),
+            group_overrides=[
+                OptimGroupOverride(params=["embeddings.weight"], opts=dict(weight_decay=0.0))
+            ],
+            fused=True,
+        )
+    elif opts.optimizer == "muon":
+        try:
+            from olmo_core.optim import MuonConfig  # olmo_core >= 2.5.0
+            from olmo_core.optim.muon import MuonAdjustLRStrategy
+        except ImportError as e:
+            raise RuntimeError(
+                "Muon arm needs olmo_core >= 2.5.0 (installed 2.4.0 has no Muon) and the "
+                "`dion` package (pip install git+https://github.com/microsoft/dion.git). "
+                "See docs/results/muon-arm.md for the env-upgrade + baseline-rerun plan."
+            ) from e
+        lr = opts.muon_lr if opts.muon_lr is not None else _muon_scaling_lr(opts.muon_num_params)
+        log.info(f"[muon] base lr={lr:.6f} (adjust_lr={opts.muon_adjust_lr}, mu={opts.muon_mu})")
+        return MuonConfig(
+            lr=lr,
+            mu=opts.muon_mu,
+            betas=(0.9, 0.95),          # AdamW side of the hybrid — matched to baseline
+            weight_decay=0.1,           # matched to baseline
+            adjust_lr=MuonAdjustLRStrategy(opts.muon_adjust_lr),
+            use_triton=opts.muon_triton,
+        )
+    else:
+        raise ValueError(f"unknown optimizer arm: {opts.optimizer}")
+
+
 def build_config(opts, overrides: List[str]) -> ExperimentConfig:
     save_folder = opts.save_folder or f"/data/training/olmo-3dl/checkpoints/{opts.run_name}"
     work_dir = opts.work_dir or "/data/training/olmo-3dl/dataset-cache"
@@ -147,18 +204,12 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
         num_workers=4,
     )
 
+    optim_config = _build_optim(opts)
+
     train_module_config = TransformerTrainModuleConfig(
         rank_microbatch_size=opts.rank_microbatch_size,  # tokens; shrink if OOM on 20-24GB
         max_sequence_length=opts.sequence_length,
-        optim=AdamWConfig(  # BASELINE arm. Muon arm swaps this block (identical everything else).
-            lr=opts.lr,
-            weight_decay=0.1,
-            betas=(0.9, 0.95),
-            group_overrides=[
-                OptimGroupOverride(params=["embeddings.weight"], opts=dict(weight_decay=0.0))
-            ],
-            fused=True,
-        ),
+        optim=optim_config,  # arm swap: AdamW baseline vs Muon (see _build_optim). ONLY thing that differs.
         compile_model=True,
         dp_config=TransformerDataParallelConfig(
             name=DataParallelType.fsdp, param_dtype=DType.bfloat16, reduce_dtype=DType.float32
@@ -262,7 +313,20 @@ def parser_args():
     p.add_argument("--global-batch-size", type=int, default=256 * 1024, help="tokens")
     p.add_argument("--rank-microbatch-size", type=int, default=8 * 1024,
                    help="tokens; drop to 4*1024 if OOM on the A4500 (20GB).")
-    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr", type=float, default=1e-3, help="AdamW baseline LR (ignored by --optimizer muon).")
+    # --- Arm selection --------------------------------------------------------------
+    p.add_argument("--optimizer", type=str, default="adamw", choices=["adamw", "muon"],
+                   help="adamw = BASELINE arm (noise floor). muon = Arm #1 (needs olmo_core>=2.5.0 + dion).")
+    p.add_argument("--muon-lr", type=float, default=None,
+                   help="Muon base LR. Default: Ai2 scaling law from --muon-num-params (cosine, no WSD halving).")
+    p.add_argument("--muon-num-params", type=int, default=190_000_000,
+                   help="Param count fed to the Muon LR scaling law when --muon-lr is unset.")
+    p.add_argument("--muon-mu", type=float, default=0.95, help="Muon momentum.")
+    p.add_argument("--muon-adjust-lr", type=str, default="rms_norm",
+                   choices=["rms_norm", "spectral_norm"],
+                   help="rms_norm = Kimi/Moonlight, keeps Muon LR compatible with AdamW's scale (Ai2 default).")
+    p.add_argument("--muon-triton", action="store_true",
+                   help="Use Triton Newton-Schulz kernels (Ai2 uses this; off by default for first-run safety on Ampere).")
     p.add_argument("--warmup-steps", type=int, default=100)
     p.add_argument("--max-steps", type=int, default=200, help="smoke default; raise for real runs.")
     p.add_argument("--eval-interval", type=int, default=100)
