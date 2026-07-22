@@ -1,0 +1,5 @@
+name: sw-xs-60M-adamw-b900-s0
+gpus: 1
+image: olmo3-bench-v2
+outputs: sw-xs-60M-adamw-b900-s0
+command: python /opt/olmo-3dl/bench/train_olmo3.py sw-xs-60M-adamw-b900-s0 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --model-factory olmo3_60M --optimizer adamw --lr 1e-3 --max-steps 900 --seed 0 --save-folder /outputs
