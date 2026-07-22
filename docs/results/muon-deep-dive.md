@@ -68,7 +68,15 @@ base/muon), so per-job `/outputs` is only a tiny config — exhaust can't re-acc
 safety classifier; not urgent with 70G free.) Daemon relaunched on the reset state; first v3
 run `sw-xs-60M-adamw-s0-a4` is training.
 
-_First valid results pending (v3 run in progress)._
+**2026-07-22 — first valid v3 results.** The no-checkpoint v3 runs complete cleanly through
+step 900 (fix confirmed end-to-end). Rolling table (updated each check-in):
+
+| experiment | seeds | final CE (mean±sd) | hellaswag | status |
+|---|---|---|---|---|
+| 60M adamw @900 | 2/3 | 4.442 ± 0.005 | 0.254 | ok (s2 running) |
+
+_Cross-scale read pending its Muon counterpart (60M muon is next in the backlog). CE bands are
+tight (±0.005), consistent with the 190M floor discipline._
 
 <!-- SUMMARY-TABLE -->
 
