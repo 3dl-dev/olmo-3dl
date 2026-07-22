@@ -227,12 +227,18 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
             max_duration=Duration.steps(opts.max_steps),
         )
         .with_callback("gpu_monitor", GPUMemoryMonitorCallback())
-        .with_callback(
+        .with_callback("config_saver", ConfigSaverCallback())
+    )
+    # Checkpointing is opt-out. These matched-arm bench runs only consume metrics from the
+    # logs (final CE + hellaswag) — the weights are never used — and ephemeral checkpoints
+    # every 250 steps fill /data (host path behind the /outputs mount), which crashed sweep
+    # runs mid-training with ENOSPC. Skip it with --no-checkpoints. Disabling checkpoint I/O
+    # does NOT change the optimization, so arms stay matched.
+    if not opts.no_checkpoints:
+        trainer_config = trainer_config.with_callback(
             "checkpointer",
             CheckpointerCallback(save_interval=1000, ephemeral_save_interval=250, save_async=True),
         )
-        .with_callback("config_saver", ConfigSaverCallback())
-    )
 
     # Evaluators are opt-in. The held-out LM-loss evaluator needs a per-shard doc-index
     # metadata file (.csv.gz) alongside the eval .npy — Dolma 3 shards ship this; the
@@ -337,6 +343,10 @@ def parser_args():
                    help="Attach hellaswag downstream evaluator (OLMo-core's own eval data).")
     p.add_argument("--seed", type=int, default=0,
                    help="init + data seed. Sweep this (>=3 values) to build the noise floor.")
+    p.add_argument("--no-checkpoints", action="store_true",
+                   help="Skip the CheckpointerCallback. Bench runs only need metrics from logs; "
+                        "ephemeral checkpoints fill /data and crash runs with ENOSPC. No effect on "
+                        "the optimization, so arms stay matched.")
     p.add_argument("--save-folder", type=str, default=None)
     p.add_argument("--work-dir", type=str, default=None)
     p.add_argument("--dry-run", action="store_true")

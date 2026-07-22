@@ -16,8 +16,9 @@ cd "$(dirname "$0")"
 OUT=specs; mkdir -p "$OUT"
 BACKLOG=sweep_backlog.txt; : > "$BACKLOG"
 
-IMAGE="${IMAGE:-olmo3-bench-v2}"          # FROM torch-base; v1 is broken (see rail-migration.md)
-COMMON="--attn-backend torch --warmup-steps 100 --downstream --eval-interval 300"
+IMAGE="${IMAGE:-olmo3-bench-v3}"          # v3 = v2 + --no-checkpoints harness (v2 runs filled /data
+                                          # with ephemeral checkpoints and crashed on ENOSPC).
+COMMON="--attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints"
 
 emit() {  # emit <name> <extra-args...>
   local name="$1"; shift

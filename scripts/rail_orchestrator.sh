@@ -32,6 +32,7 @@ ATTEMPTS="$STATE/attempts.log"       # one line per submit ATTEMPT: specpath
 RESULTS="$STATE/results.csv"
 HARVESTED="$STATE/harvested.txt"     # jobnames already harvested
 DEAD="$STATE/failed_submit.txt"      # specpaths given up on (real errors, >=MAX_TRIES)
+RETRYLOG="$STATE/train_retries.log"  # one line per training-failure retry of a specpath
 LOG="$STATE/orchestrator.log"
 HEARTBEAT="$STATE/heartbeat"
 STATUSMAP="$STATE/.statusmap"
@@ -39,8 +40,9 @@ STATUSMAP="$STATE/.statusmap"
 TOTAL_CARDS="${TOTAL_CARDS:-2}"
 INTERVAL="${INTERVAL:-120}"
 MAX_TRIES="${MAX_TRIES:-6}"          # give-up threshold for REAL (non-capacity) submit errors
+TRAIN_RETRY_CAP="${TRAIN_RETRY_CAP:-2}"  # re-run a job that FAILED during training up to N times
 
-touch "$SUBMITTED" "$ATTEMPTS" "$HARVESTED" "$DEAD"
+touch "$SUBMITTED" "$ATTEMPTS" "$HARVESTED" "$DEAD" "$RETRYLOG"
 [ -s "$RESULTS" ] || echo "name,status,final_step,max_step,final_ce,hellaswag_lnacc,harvested_at" > "$RESULTS"
 
 log(){ echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
@@ -83,13 +85,32 @@ while true; do
   date -u +%FT%TZ > "$HEARTBEAT"
   if ! refresh_status; then log "WARN gpu status failed; backing off"; sleep "$INTERVAL"; continue; fi
 
-  # 1) HARVEST finished jobs
+  # 1) HARVEST finished jobs; auto-retry ones that FAILED during training (infra blips like
+  #    ENOSPC) up to TRAIN_RETRY_CAP by re-queuing the spec (feeder resubmits with a new -aN name).
+  requeue=""
   while IFS=$'\t' read -r logical job spec epoch; do
     [ -z "$job" ] && continue
     grep -qxF "$job" "$HARVESTED" && continue
     st="$(status_of "$job")"
-    term_status "$st" && harvest "$logical" "$job" "$st"
+    term_status "$st" || continue
+    harvest "$logical" "$job" "$st"
+    if [ "$st" = "failed" ] || [ "$st" = "error" ]; then
+      r="$(grep -cxF "$spec" "$RETRYLOG")"
+      if [ "$r" -lt "$TRAIN_RETRY_CAP" ]; then
+        echo "$spec" >> "$RETRYLOG"; requeue="$requeue$spec"$'\n'
+        log "REQUEUE $logical (training $st, retry $((r+1))/$TRAIN_RETRY_CAP)"
+      else
+        log "GAVEUP $logical — failed training $((r+1))x, not retrying"
+      fi
+    fi
   done < "$SUBMITTED"
+  # remove requeued specs' successful-submit rows so the feeder re-picks them
+  if [ -n "$requeue" ]; then
+    printf '%s' "$requeue" | while IFS= read -r sp; do
+      [ -z "$sp" ] && continue
+      awk -F'\t' -v s="$sp" '$3!=s' "$SUBMITTED" > "$SUBMITTED.tmp" && mv "$SUBMITTED.tmp" "$SUBMITTED"
+    done
+  fi
 
   # 2) How many cards may I fill this cycle?
   #    actual free = total - all live jobs; but RESERVE 1 for others if any non-mine job is
