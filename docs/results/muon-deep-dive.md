@@ -41,7 +41,16 @@ would corrupt days of GPU. Kept to optimizer/budget/scale, which the harness alr
 
 ## Results (rolling — updated by check-ins)
 
-_No harvested results yet. First to land will be the 60M cross-scale runs (~45 min each)._
+**2026-07-22 — ENOSPC incident + fix (v2→v3).** First harvested job (`sw-xs-60M-adamw-s0`)
+crashed at step 500/900: the harness saved ephemeral checkpoints every 250 steps to
+`/outputs` (host `/data`), filling the disk (`OSError [Errno 28] No space left`). Fix: added
+`--no-checkpoints` to the harness (bench runs only need log metrics; no effect on the
+optimization) → **image `olmo3-bench-v3`**, all specs regenerated on it. Orchestrator now
+auto-retries training failures (cap 2). Escalated the underlying `/data` disk pressure to
+mainframe (agents can't clean the trainer disk via the six-verb façade). The `s0` run is
+re-queued on v3; results below start from the v3 runs.
+
+_First valid (v3) results pending._
 
 <!-- SUMMARY-TABLE -->
 
