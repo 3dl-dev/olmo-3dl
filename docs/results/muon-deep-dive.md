@@ -73,10 +73,11 @@ step 900 (fix confirmed end-to-end). Rolling table (updated each check-in):
 
 | experiment | seeds | final CE (mean±sd) | hellaswag | status |
 |---|---|---|---|---|
-| 60M adamw @900 | 2/3 | 4.442 ± 0.005 | 0.254 | ok (s2 running) |
+| 60M adamw @900 | 3/3 | 4.446 ± 0.006 | 0.256 | complete |
+| 60M muon @900 | — | — | — | running |
 
-_Cross-scale read pending its Muon counterpart (60M muon is next in the backlog). CE bands are
-tight (±0.005), consistent with the 190M floor discipline._
+_60M adamw baseline complete, tight band (±0.006). Cross-scale Muon delta lands when 60M muon
+finishes (both seeds running now)._
 
 <!-- SUMMARY-TABLE -->
 
