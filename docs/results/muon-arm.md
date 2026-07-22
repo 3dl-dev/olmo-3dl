@@ -23,9 +23,10 @@ Final CE = mean of the last 5 per-step `train/CE loss` readings (smooths single-
   within noise of the old 2.4.0 floor (4.081 ± 0.023) — the upgrade didn't shift the baseline.
 
 ### Caveats / what this is NOT (yet)
-1. **base25-s0 died at step 583/900** (first job on gpu0 errored; the lock-free parallel worker
-   didn't check exit code and moved on). It's *incomplete, not divergent* — excluded. The 2.5.0
-   floor rests on 2 clean seeds; **re-run base25-s0 for a 3-seed floor** before publishing.
+1. ~~**base25-s0 died at step 583/900**~~ **RESOLVED 2026-07-22:** re-run on the rail as
+   `base25-190M-s0-r3` (v2 image) → **final CE 4.068**. The clean **3-seed 2.5.0 floor is now
+   4.062 ± 0.006** (see `floor-olmo3_190M.md`). Muon@0.0039 (3.721) clears it by ~0.34 nats;
+   verdict unchanged and now rests on a full 3-seed floor.
 2. **Short/undertrained budget (236M tokens).** A faster optimizer shows a large *fixed-budget*
    loss gap partly because it's further along the same curve. Whether −0.34 nats is a permanent
    gap or faster-convergence needs a **longer-budget / token-matched-efficiency** run. This is the
