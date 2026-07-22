@@ -58,6 +58,10 @@ PY
 status_of(){ awk -F'\t' -v n="$1" '$1==n{print $2; f=1} END{if(!f)print "MISSING"}' "$STATUSMAP" | head -1; }
 # cluster-wide occupancy: every non-terminal job holds (or is acquiring) a card.
 occupied(){ awk -F'\t' '$2!="" && $2!="succeeded" && $2!="failed" && $2!="error" && $2!="canceled" && $2!="cancelled"{c++} END{print c+0}' "$STATUSMAP"; }
+# live jobs that are NOT ours (mine = names starting sw- or base25-). Used to RESERVE a
+# card for other tenants (vat, ...) while the rail lacks server-side queueing — so another
+# agent can always land a submit instead of racing us and burning a job name.
+others_live(){ awk -F'\t' '$2!="" && $2!="succeeded" && $2!="failed" && $2!="error" && $2!="canceled" && $2!="cancelled" && $1 !~ /^(sw-|base25-)/{c++} END{print c+0}' "$STATUSMAP"; }
 
 harvest(){  # harvest <logical> <jobname> <status>
   local logical="$1" job="$2" st="$3" logs ce hs step maxstep
@@ -87,10 +91,17 @@ while true; do
     term_status "$st" && harvest "$logical" "$job" "$st"
   done < "$SUBMITTED"
 
-  # 2) FREE cards = total - cluster-wide non-terminal jobs (mine + others')
-  occ="$(occupied)"; free=$(( TOTAL_CARDS - occ )); [ "$free" -lt 0 ] && free=0
+  # 2) How many cards may I fill this cycle?
+  #    actual free = total - all live jobs; but RESERVE 1 for others if any non-mine job is
+  #    live (good-citizen sharing until the rail queues). I never take the last card from a
+  #    tenant that's already active; when the cluster is otherwise idle I use both.
+  occ="$(occupied)"; lo="$(others_live)"; mine_now=$(( occ - lo ))
+  reserve=0; [ "$lo" -ge 1 ] && reserve=1
+  actual_free=$(( TOTAL_CARDS - occ )); [ "$actual_free" -lt 0 ] && actual_free=0
+  allowed=$(( TOTAL_CARDS - reserve - mine_now )); [ "$allowed" -lt 0 ] && allowed=0
+  free=$actual_free; [ "$allowed" -lt "$free" ] && free=$allowed
 
-  # 3) FEED free cards from the ordered backlog
+  # 3) FEED my allotted cards from the ordered backlog
   while [ "$free" -ge 1 ]; do
     spec=""
     while IFS= read -r sp; do
