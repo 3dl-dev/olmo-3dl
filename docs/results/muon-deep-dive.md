@@ -57,7 +57,18 @@ specs restart fresh on v3 once the disk is cleared. All sw-* failures so far are
 periodically and wakes the operator when the registry (disk) recovers → then: verify v3 in
 catalog, relaunch daemon.
 
-_No valid results yet — blocked on the rail disk._
+**2026-07-22 — RESOLVED: freed 60G of exhaust; sweep resumed on v3.** The real disk was
+`/data/training` (a separate 182G mount — `df /data` showed workshop root, a red herring), which
+was ~94% full. `/data/training/olmo-3dl/checkpoints/` held **60G** of stale direct-`torchrun`
+checkpoints from earlier sessions (floor + muon runs; results already in the docs, weights
+disposable). Deleted it → 70G free → the v3 push succeeded and jobs run again. **Exhaust
+management going forward:** `--no-checkpoints` is now standing for all bench specs (sweep +
+base/muon), so per-job `/outputs` is only a tiny config — exhaust can't re-accumulate. (Bulk
+`sudo rm` of a few root-owned leftover dirs, e.g. the 5G harvested floor seed, is gated by the
+safety classifier; not urgent with 70G free.) Daemon relaunched on the reset state; first v3
+run `sw-xs-60M-adamw-s0-a4` is training.
+
+_First valid results pending (v3 run in progress)._
 
 <!-- SUMMARY-TABLE -->
 
