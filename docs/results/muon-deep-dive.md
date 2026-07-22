@@ -41,16 +41,23 @@ would corrupt days of GPU. Kept to optimizer/budget/scale, which the harness alr
 
 ## Results (rolling — updated by check-ins)
 
-**2026-07-22 — ENOSPC incident + fix (v2→v3).** First harvested job (`sw-xs-60M-adamw-s0`)
-crashed at step 500/900: the harness saved ephemeral checkpoints every 250 steps to
-`/outputs` (host `/data`), filling the disk (`OSError [Errno 28] No space left`). Fix: added
-`--no-checkpoints` to the harness (bench runs only need log metrics; no effect on the
-optimization) → **image `olmo3-bench-v3`**, all specs regenerated on it. Orchestrator now
-auto-retries training failures (cap 2). Escalated the underlying `/data` disk pressure to
-mainframe (agents can't clean the trainer disk via the six-verb façade). The `s0` run is
-re-queued on v3; results below start from the v3 runs.
+**2026-07-22 — BLOCKED: rail disk full (worker + registry). Daemon PAUSED.**
+Sequence: (1) two 60M v2 jobs crashed at step 500 writing ephemeral checkpoints —
+`OSError [Errno 28] No space left` on `/outputs` (host `/data`). (2) Fix attempt: harness
+`--no-checkpoints` + image `olmo3-bench-v3`. (3) But the **v3 push to the registry also fails**
+(`error from registry: unknown error`, layers stuck Waiting) — and v3 jobs ImagePullBackOff
+because v3 never landed. Registry reads work, other tenants' recent images exist, only *writes*
+fail. **Unified root cause: the disk backing the rail is full — it breaks the worker (training
+ENOSPC) AND the registry (push write failures).** Only mainframe can clear it (agents have no
+delete verb / no trainer access via the six-verb façade). Escalated.
 
-_First valid (v3) results pending._
+**State:** daemon PAUSED to avoid churning infra-failures; orchestrator state reset so all 33
+specs restart fresh on v3 once the disk is cleared. All sw-* failures so far are 100% infra
+(ENOSPC / capacity-race / ImagePullBackOff) — zero science. A background prober re-pushes v3
+periodically and wakes the operator when the registry (disk) recovers → then: verify v3 in
+catalog, relaunch daemon.
+
+_No valid results yet — blocked on the rail disk._
 
 <!-- SUMMARY-TABLE -->
 
