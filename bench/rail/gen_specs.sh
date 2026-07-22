@@ -12,7 +12,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT=specs; mkdir -p "$OUT"
 
-IMAGE="${IMAGE:-olmo3-bench-v1}"      # env name pushed to the rail registry (see Dockerfile)
+IMAGE="${IMAGE:-olmo3-bench-v2}"      # env name pushed to the rail registry (see Dockerfile).
+                                      # v1 was a from-scratch build that FAILS on real GPUs
+                                      # ("no NVIDIA driver"); v2 is FROM torch-base — see docs/rail-migration.md.
 GPUS="${GPUS:-1}"                     # per-job GPU request: 1 | 2 | either
 MODEL="${MODEL:-olmo3_190M}"
 COMMON="--model-factory $MODEL --attn-backend torch --max-steps 900 --warmup-steps 100 --downstream --eval-interval 300"

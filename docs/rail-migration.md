@@ -72,16 +72,42 @@ WAIT=1 bench/rail/submit_batch.sh       # or block + collect artifacts paths
   (Also: fake-GPU capacity is finite; a submit can transiently fail `insufficient free GPUs` when
   other agents hold the fake leases — just resubmit.)
 
+## CUTOVER HAPPENED (2026-07-21) + the "no NVIDIA driver" episode (rail-side, fixed)
+
+- **Cutover is done:** the rail now hands out real CUDA leases (real GPU UUIDs, not
+  `FAKE-GPU-N`). Two real GPUs on the worker: `GPU-0adf3166…` (3090) and `GPU-a12d6c7e…`
+  (A4500).
+- **The "Found no NVIDIA driver" failures were a RAIL bug, NOT our image.** On 2026-07-21
+  every `gpus: 1` job (both `olmo3-bench-v1` and `olmo3-bench-v2`) died at
+  `torch.cuda.set_device()` with `RuntimeError: Found no NVIDIA driver`. **Root cause (per the
+  rail owner):** a stale shared `gpu` binary + a fragile env-var flip (`GPU_FACADE_ENABLE_GPU`)
+  meant `--gpus 1` silently produced a pod that **never requested `nvidia.com/gpu`** — so it ran
+  on no GPU. The runtime itself was fine. **This had nothing to do with from-scratch vs
+  `FROM torch-base`** — my earlier "v1 broken, v2 fixes it" note was a misdiagnosis.
+- **Rail fix landed (façade now fails loud):** the façade checks the node's live allocatable GPU
+  count at submit and either requests the GPU or fails clearly ("node advertises 0 — use
+  gpus:0"). `GPU_FACADE_ENABLE_GPU` is gone. A wrong/never-pushed image name now fails in
+  seconds with a reason; `gpu status` says why a job is queued (pulling vs stuck). **Agents must
+  use the shared PATH `gpu` (`~/.local/bin/gpu`) — a stale self-built copy is what bit us.**
+  Proven live by the owner: `gpu submit --gpus 1 --image olmo3-bench-v2` → CUDA True on the 3090.
+- **Use `olmo3-bench-v2`** (built + pushed 2026-07-21). Committed lean Dockerfile (`FROM
+  192.168.2.43:30500/torch-base:latest` + olmo_core 2.5.0 @ fa6c501, dion 0.1.0, ai2-olmo-eval
+  0.9.0); push shows layers **Mounted from torch-base** (proper dedup). It's the leaner recipe and
+  now the `gen_specs.sh` default — NOT because it "fixed" anything (v1 would work now too), just
+  the correct committed build. Env names are immutable.
+- **When resubmitting after a failed run:** the rail holds job **name** as permanent identity —
+  a failed `base25-190M-s0` cannot be resubmitted under that name; use a fresh `-name` (e.g.
+  `-r3`). The `command`/`outputs` in the spec are unchanged, so results still land correctly.
+
 ## Open items
 
-1. **Image `olmo3-bench-v1` is pushed and in the registry catalog** (CPU dry-run smoke passed).
-   NOTE: that pushed image was a from-scratch build (installed torch itself). The committed
-   Dockerfile is the *leaner* recipe (`FROM torch-base`, per the guidance). Because rail env
-   names are immutable, a lean rebuild should go out as **`olmo3-bench-v2`** — deferred (not worth
-   a rebuild right before the reboot; v1 works). A real GPU training smoke waits for cutover.
-2. **First real GPU batch is cutover-gated.** At cutover, `bench/rail/submit_batch.sh` runs the
-   9-spec matrix unchanged. Immediate first batch to queue: **re-run base25-s0** (died at 583/900 —
-   see muon-arm.md) for a clean 3-seed 2.5.0 floor, then the **longer-budget Muon efficiency** run.
+1. **DID IT TRAIN? (verify, don't assume).** `base25-190M-s0-r3` submitted on v2 with the fixed
+   binary — confirm via `gpu logs` that it clears CUDA init and logs training steps before
+   claiming the floor seed. That single job doubles as the v2 real-GPU training smoke and
+   supplies the 3rd clean baseline seed (the one that died at 583/900 — see muon-arm.md).
+2. **Then the `longer-budget Muon efficiency` run.** Full 9-spec matrix on v2 is available via
+   `bench/rail/submit_batch.sh`; only `base25-s0` is strictly needed for the clean floor (the
+   other 8 already ran on the old direct-torchrun path and produced the Muon positive).
 
 ## Deprecated (do not use for new batches)
 
