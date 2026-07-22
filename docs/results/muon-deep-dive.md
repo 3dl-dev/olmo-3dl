@@ -74,10 +74,14 @@ step 900 (fix confirmed end-to-end). Rolling table (updated each check-in):
 | experiment | seeds | final CE (mean±sd) | hellaswag | status |
 |---|---|---|---|---|
 | 60M adamw @900 | 3/3 | 4.446 ± 0.006 | 0.256 | complete |
-| 60M muon @900 | — | — | — | running |
+| 60M muon @900 | 3/3 | 3.946 ± 0.011 | 0.268 | complete |
+| 190M adamw @1800 | — | — | — | running |
 
-_60M adamw baseline complete, tight band (±0.006). Cross-scale Muon delta lands when 60M muon
-finishes (both seeds running now)._
+**60M cross-scale VERDICT (3 seeds each):** Muon beats AdamW by **Δ = −0.50 nats**
+(3.946 vs 4.446), bands wildly non-overlapping (~50× the seed sd, 10× the ~0.05 verdict bar),
+hellaswag +0.012 (0.268 vs 0.256, directionally consistent). **Cross-scale trend:** the Muon
+advantage is **−0.50 at 60M vs −0.34 at 190M** — it *shrinks as scale grows*. Whether that
+continues (or reverses) at 370M is the key thing the up-scale runs will show.
 
 <!-- SUMMARY-TABLE -->
 
