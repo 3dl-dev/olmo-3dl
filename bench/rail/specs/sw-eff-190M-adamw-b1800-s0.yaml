@@ -1,5 +1,5 @@
 name: sw-eff-190M-adamw-b1800-s0
 gpus: 1
-image: olmo3-bench-v3
+image: olmo3-bench-v4
 outputs: sw-eff-190M-adamw-b1800-s0
 command: python /opt/olmo-3dl/bench/train_olmo3.py sw-eff-190M-adamw-b1800-s0 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --model-factory olmo3_190M --optimizer adamw --lr 1e-3 --max-steps 1800 --seed 0 --save-folder /outputs

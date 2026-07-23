@@ -1,5 +1,5 @@
 name: sw-xs-370M-muon-b900-s1
 gpus: 1
-image: olmo3-bench-v3
+image: olmo3-bench-v4
 outputs: sw-xs-370M-muon-b900-s1
 command: python /opt/olmo-3dl/bench/train_olmo3.py sw-xs-370M-muon-b900-s1 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --model-factory olmo3_370M --optimizer muon --muon-num-params 370000000 --rank-microbatch-size 4096 --max-steps 900 --seed 1 --save-folder /outputs

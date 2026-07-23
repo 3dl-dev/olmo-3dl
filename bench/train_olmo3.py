@@ -225,6 +225,10 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
             metrics_collect_interval=5,
             cancel_check_interval=5,
             max_duration=Duration.steps(opts.max_steps),
+            # OLMo-core's Trainer saves checkpoints on its OWN via this native flag,
+            # independent of the CheckpointerCallback — removing the callback alone did NOT
+            # stop the 2.2G/step saves that filled /data. This is the real disable knob.
+            no_checkpoints=opts.no_checkpoints,
         )
         .with_callback("gpu_monitor", GPUMemoryMonitorCallback())
         .with_callback("config_saver", ConfigSaverCallback())

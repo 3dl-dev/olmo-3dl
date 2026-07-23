@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 OUT=specs; mkdir -p "$OUT"
 BACKLOG=sweep_backlog.txt; : > "$BACKLOG"
 
-IMAGE="${IMAGE:-olmo3-bench-v3}"          # v3 = v2 + --no-checkpoints harness (v2 runs filled /data
+IMAGE="${IMAGE:-olmo3-bench-v4}"          # v4 = TrainerConfig(no_checkpoints=True): the REAL disable (removing the callback left
                                           # with ephemeral checkpoints and crashed on ENOSPC).
 COMMON="--attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints"
 

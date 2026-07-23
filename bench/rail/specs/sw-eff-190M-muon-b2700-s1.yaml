@@ -1,5 +1,5 @@
 name: sw-eff-190M-muon-b2700-s1
 gpus: 1
-image: olmo3-bench-v3
+image: olmo3-bench-v4
 outputs: sw-eff-190M-muon-b2700-s1
 command: python /opt/olmo-3dl/bench/train_olmo3.py sw-eff-190M-muon-b2700-s1 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --model-factory olmo3_190M --optimizer muon --muon-lr 0.0039 --muon-num-params 190000000 --max-steps 2700 --seed 1 --save-folder /outputs
