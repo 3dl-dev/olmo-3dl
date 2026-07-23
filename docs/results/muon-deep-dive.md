@@ -83,14 +83,23 @@ table (updated each check-in):
 |---|---|---|---|---|
 | 60M adamw @900 | 3/3 | 4.446 ± 0.006 | 0.256 | complete |
 | 60M muon @900 | 3/3 | 3.946 ± 0.011 | 0.268 | complete |
-| 190M adamw @1800 | 1/3 | 3.707 (s0) | 0.273 | running |
-| 190M muon @1800 | — | — | — | queued |
+| 190M adamw @1800 | 2/3 | 3.711 ± 0.004 | 0.274 | s2 rerunning |
+| 190M muon @1800 | 2/3 | 3.527 ± 0.013 | 0.284 | s0 rerunning |
+| 190M muon LR @900 | @2e-3: 3.744±0.017 | (have 1e-3=3.856, 0.0039=3.721) | 0.270 | 3e-3/5e-3 running |
 
-**Efficiency curve (190M), preliminary (1 adamw seed):** adamw @1800 = 3.707 ≈ **muon @900 =
-3.721** — i.e. doubling AdamW's budget ~matches Muon at HALF the budget, the ~2× compute-
-efficiency signature. Headline test still pending: **muon @1800** — if Muon stays clearly below
-3.707 at the same budget, its lead is a real quality gap, not just faster convergence. (Curve so
-far, 190M CE: adamw 4.062@900 → 3.707@1800; muon 3.721@900 → ?@1800.)
+**Efficiency curve (190M) — headline answer forming (2/3 seeds each):**
+| budget | adamw | muon | Δ (muon−adamw) |
+|---|---|---|---|
+| 900 | 4.062 | 3.721 | −0.341 |
+| 1800 | 3.711 ± 0.004 | 3.527 ± 0.013 | **−0.184** |
+
+- **Muon's lead persists at 2× budget but NARROWS** (−0.34 → −0.18). So it's *partly* faster
+  convergence (AdamW closes some gap) yet *not fully* — Muon keeps a real, band-separated edge at
+  1800. **~2× compute-efficiency is concrete:** adamw @1800 (3.711) ≈ muon @900 (3.721) — AdamW
+  needs double the compute to reach where Muon was at half. Hellaswag also favors Muon (0.284 vs
+  0.274). The @2700 points (Wave 4) will show whether the gap keeps closing or stabilizes.
+- **LR sweep (190M @900):** 1e-3 → 3.856, 2e-3 → 3.744, **0.0039 → 3.721 (best so far)**;
+  3e-3 / 5e-3 running. Optimum looks near the scaling-law 0.0039, maybe a touch higher.
 
 **60M cross-scale VERDICT (3 seeds each):** Muon beats AdamW by **Δ = −0.50 nats**
 (3.946 vs 4.446), bands wildly non-overlapping (~50× the seed sd, 10× the ~0.05 verdict bar),
