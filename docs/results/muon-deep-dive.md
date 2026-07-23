@@ -68,14 +68,29 @@ base/muon), so per-job `/outputs` is only a tiny config — exhaust can't re-acc
 safety classifier; not urgent with 70G free.) Daemon relaunched on the reset state; first v3
 run `sw-xs-60M-adamw-s0-a4` is training.
 
-**2026-07-22 — first valid v3 results.** The no-checkpoint v3 runs complete cleanly through
-step 900 (fix confirmed end-to-end). Rolling table (updated each check-in):
+**2026-07-23 — checkpoint fix round 2 (v3→v4), and a data-streaming caveat.** The v3
+`--no-checkpoints` only removed the callback; OLMo-core's Trainer kept saving 2.2G/step via
+`TrainerConfig`'s own `no_checkpoints` field, re-filling `/data` and crashing 190M@1800 runs.
+**v4** sets `TrainerConfig(no_checkpoints=True)` — verified at runtime (190M job dir = 1.0K past
+step 300). Separately, some runs failed on `olmo-data.org` HTTP 524 (the c4 smoke shard is
+streamed; parallel jobs overload it) — daemon auto-retries; may mirror c4 locally if it persists.
+Valid CE results from before are unaffected (checkpointing doesn't change the optimization).
+
+**2026-07-22 — first valid results.** Runs complete cleanly through the full budget. Rolling
+table (updated each check-in):
 
 | experiment | seeds | final CE (mean±sd) | hellaswag | status |
 |---|---|---|---|---|
 | 60M adamw @900 | 3/3 | 4.446 ± 0.006 | 0.256 | complete |
 | 60M muon @900 | 3/3 | 3.946 ± 0.011 | 0.268 | complete |
-| 190M adamw @1800 | — | — | — | running |
+| 190M adamw @1800 | 1/3 | 3.707 (s0) | 0.273 | running |
+| 190M muon @1800 | — | — | — | queued |
+
+**Efficiency curve (190M), preliminary (1 adamw seed):** adamw @1800 = 3.707 ≈ **muon @900 =
+3.721** — i.e. doubling AdamW's budget ~matches Muon at HALF the budget, the ~2× compute-
+efficiency signature. Headline test still pending: **muon @1800** — if Muon stays clearly below
+3.707 at the same budget, its lead is a real quality gap, not just faster convergence. (Curve so
+far, 190M CE: adamw 4.062@900 → 3.707@1800; muon 3.721@900 → ?@1800.)
 
 **60M cross-scale VERDICT (3 seeds each):** Muon beats AdamW by **Δ = −0.50 nats**
 (3.946 vs 4.446), bands wildly non-overlapping (~50× the seed sd, 10× the ~0.05 verdict bar),
