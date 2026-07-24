@@ -96,8 +96,11 @@ table (updated each check-in):
 - **~2× compute-efficiency, concretely:** adamw @1800 (3.718) ≈ muon @900 (3.721) — AdamW needs
   double the compute to reach where Muon already was at half. Hellaswag favors Muon at 1800
   (0.284 vs 0.274). The @2700 points will show whether the gap keeps closing or stabilizes.
-- **LR sweep (190M @900, 3 seeds):** 1e-3 → 3.856, 2e-3 → **3.746 ± 0.014**, 0.0039 → 3.721
-  (best so far). Monotonic so far — higher LR better; 3e-3 / 5e-3 running will locate the turn.
+- **LR sweep (190M @900) — VERDICT (3 seeds each):** 1e-3 → 3.856, 2e-3 → 3.746 ± 0.014,
+  3e-3 → 3.725 ± 0.011, 0.0039 → 3.721, 5e-3 → 3.717 ± 0.013. **Broad flat optimum**: 3e-3 /
+  0.0039 / 5e-3 are statistically tied (~3.72, overlapping bands) — no turn-up yet at 5e-3.
+  Only the AdamW-matched 1e-3 is clearly worse. **Takeaway: Muon is not LR-touchy at this scale,
+  and the scaling-law 0.0039 lands squarely in the sweet spot.**
 
 **Note on execution:** the c4 smoke data streams from olmo-data.org, which throws intermittent
 HTTP 524s that fail long runs mid-stream; the orchestrator's cap-4 retries absorb them (0 families
