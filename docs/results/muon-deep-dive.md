@@ -114,7 +114,7 @@ table (updated each check-in):
 |---|---|---|---|
 | 900 | 4.062 | 3.721 | −0.341 |
 | 1800 | 3.718 ± 0.010 | 3.521 ± 0.014 | −0.197 |
-| 2700 | 3.579 ± 0.010 (2–3 seeds) | 3.434 (1 seed) | −0.145 |
+| 2700 | 3.582 ± 0.009 (3 seeds) | 3.434 (1 seed) | −0.148 |
 
 _Trend −0.341 → −0.197 → −0.145: Muon's edge narrows but persists (faster convergence + residual
 quality gap). @2700 has reduced seeds (524 attrition). **370M: 0 clean seeds** — every long run
