@@ -40,9 +40,10 @@ STATUSMAP="$STATE/.statusmap"
 TOTAL_CARDS="${TOTAL_CARDS:-2}"
 INTERVAL="${INTERVAL:-120}"
 MAX_TRIES="${MAX_TRIES:-6}"          # give-up threshold for REAL (non-capacity) submit errors
-TRAIN_RETRY_CAP="${TRAIN_RETRY_CAP:-4}"  # re-run a job that FAILED during training up to N times
-# (raised 2->4 for resilience to intermittent olmo-data.org HTTP 524s that kill long 190M runs
-#  mid-stream; 524s are transient so a retry usually gets through. See docs/results/muon-deep-dive.md)
+TRAIN_RETRY_CAP="${TRAIN_RETRY_CAP:-2}"  # re-run a job that FAILED during training up to N times.
+# Lowered 4->2: the LONG runs (@2700, 370M) reliably hit olmo-data.org 524s, so 5x retries just
+# burned ~45h/seed for coin-flips. Fail fast to whatever seed-band lands (usually 1-2) instead of
+# wasting days. Short runs still complete 3/3. See docs/results/muon-deep-dive.md.
 
 touch "$SUBMITTED" "$ATTEMPTS" "$HARVESTED" "$DEAD" "$RETRYLOG"
 [ -s "$RESULTS" ] || echo "name,status,final_step,max_step,final_ce,hellaswag_lnacc,harvested_at" > "$RESULTS"
