@@ -17,7 +17,7 @@ IMAGE="${IMAGE:-olmo3-bench-v2}"      # env name pushed to the rail registry (se
                                       # ("no NVIDIA driver"); v2 is FROM torch-base — see docs/rail-migration.md.
 GPUS="${GPUS:-1}"                     # per-job GPU request: 1 | 2 | either
 MODEL="${MODEL:-olmo3_190M}"
-COMMON="--model-factory $MODEL --attn-backend torch --max-steps 900 --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints"
+COMMON="--model-factory $MODEL --attn-backend torch --max-steps 900 --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --data-root /data/training/olmo-3dl/c4-mirror"
 
 # job = "run-name|arm-specific args" — matches run_muon_parallel.sh's matrix exactly.
 JOBS=(

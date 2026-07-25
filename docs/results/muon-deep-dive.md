@@ -60,10 +60,18 @@ differs), olmo3 presets, c4/gpt2 smoke data, torch SDPA, cosine+warmup, 3 seeds;
 
 **Caveats (what this is NOT):** c4/gpt2 smoke data + torch SDPA — this is the *methodology* and a
 strong small-scale signal, **not** the faithful Dolma3/dolma2 flow. **370M unmeasured** (0 clean
-seeds — the streamed c4 data source 524-throttled every long run to death; needs a local data
-mirror to complete). @2700 rests on fewer seeds (2–3 adamw, 1 muon) for the same reason. Next
-steps to make this fully upstream-grade: (a) local c4 mirror → finish 370M + firm up @2700;
-(b) re-run the winners on faithful Dolma3; (c) 1B scale-check vs released OLMo 2 1B.
+seeds — the streamed c4 source 524-throttled every long run to death). @2700 muon rests on 1 seed
+for the same reason.
+
+**Local c4 mirror (set up 2026-07-25, unblocks 370M).** The c4 data is now being mirrored to
+`/data/training/olmo-3dl/c4-mirror/` (tank, pod-readable) via `scripts/fetch_c4_mirror.sh`
+(resumable through 524s). It is the **byte-identical** file, so `--data-root <mirror>` is fully
+matched to the streamed runs — no comparability loss. All specs regenerated with `--data-root`
++ image v4. **To finish once the mirror download completes** (and the volcano GPU scheduler lands):
+re-run the 8 gap specs — `sw-xs-370M-{adamw,muon}-b900-s{0,1,2}` (6) and
+`sw-eff-190M-muon-b2700-s{1,2}` (2) — reading local data (no streaming ⇒ no 524s). Everything
+at 60M/190M already stands (same data). Then: faithful Dolma3 rerun of the winners; 1B
+scale-check vs released OLMo 2 1B.
 
 ## Results (rolling — updated by check-ins)
 

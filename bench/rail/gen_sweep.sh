@@ -18,7 +18,7 @@ BACKLOG=sweep_backlog.txt; : > "$BACKLOG"
 
 IMAGE="${IMAGE:-olmo3-bench-v4}"          # v4 = TrainerConfig(no_checkpoints=True): the REAL disable (removing the callback left
                                           # with ephemeral checkpoints and crashed on ENOSPC).
-COMMON="--attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints"
+COMMON="--attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --data-root /data/training/olmo-3dl/c4-mirror"
 
 emit() {  # emit <name> <extra-args...>
   local name="$1"; shift
