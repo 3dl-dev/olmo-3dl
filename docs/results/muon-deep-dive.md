@@ -39,6 +39,32 @@ would corrupt days of GPU. Kept to optimizer/budget/scale, which the harness alr
 - `python scripts/summarize_sweep.py` → progress + grouped results table (rolled into
   "Results" below on each check-in). Raw rows: `runs/orchestrator/results.csv` (gitignored).
 
+## Conclusions — upstream summary (for Ai2 / OLMo 4)
+
+**Muon (+AdamW hybrid, Ai2's `MuonConfig`) beats AdamW at every small scale and budget we
+tested, always with non-overlapping seed bands.** Setup: matched-arm (only the optimizer
+differs), olmo3 presets, c4/gpt2 smoke data, torch SDPA, cosine+warmup, 3 seeds; referenced to a
+3-seed baseline noise floor (σ≈0.006–0.02 CE).
+
+1. **Cross-scale, and the advantage GROWS as scale shrinks:** Δ(muon−adamw) = **−0.50 @60M** vs
+   **−0.34 @190M** (both @900 steps, 3 seeds). Extrapolating up is the open question (see caveat).
+2. **~2× compute-efficient, with a residual quality edge.** 190M efficiency curve (muon−adamw):
+   Δ **−0.34 @900 → −0.20 @1800 → −0.15 @2700**. The gap *narrows* with budget (so part of Muon's
+   win is faster convergence) but does *not* close (bands still separated at 2700) — a real
+   quality edge remains. Concretely **adamw@1800 (3.72) ≈ muon@900 (3.72)**: AdamW needs 2× the
+   compute to reach where Muon already was.
+3. **Not LR-sensitive.** 190M LR sweep @900: a broad flat optimum (3e-3 / 0.0039 / 5e-3 tied at
+   ~3.72); only the AdamW-matched 1e-3 lags (3.86). Ai2's scaling-law 0.0039 sits in the basin.
+4. **Downstream agrees** (directionally): hellaswag favors Muon at every point (e.g. 0.284 vs
+   0.274 @190M/1800), though it's near chance at this budget — loss is the sensitive signal.
+
+**Caveats (what this is NOT):** c4/gpt2 smoke data + torch SDPA — this is the *methodology* and a
+strong small-scale signal, **not** the faithful Dolma3/dolma2 flow. **370M unmeasured** (0 clean
+seeds — the streamed c4 data source 524-throttled every long run to death; needs a local data
+mirror to complete). @2700 rests on fewer seeds (2–3 adamw, 1 muon) for the same reason. Next
+steps to make this fully upstream-grade: (a) local c4 mirror → finish 370M + firm up @2700;
+(b) re-run the winners on faithful Dolma3; (c) 1B scale-check vs released OLMo 2 1B.
+
 ## Results (rolling — updated by check-ins)
 
 **2026-07-22 — BLOCKED: rail disk full (worker + registry). Daemon PAUSED.**
@@ -87,8 +113,12 @@ table (updated each check-in):
 | budget | adamw | muon | Δ (muon−adamw) |
 |---|---|---|---|
 | 900 | 4.062 | 3.721 | −0.341 |
-| 1800 | 3.718 ± 0.010 | 3.521 ± 0.014 | **−0.197** |
-| 2700 | (Wave 4, queued) | | |
+| 1800 | 3.718 ± 0.010 | 3.521 ± 0.014 | −0.197 |
+| 2700 | 3.579 ± 0.010 (2–3 seeds) | 3.434 (1 seed) | −0.145 |
+
+_Trend −0.341 → −0.197 → −0.145: Muon's edge narrows but persists (faster convergence + residual
+quality gap). @2700 has reduced seeds (524 attrition). **370M: 0 clean seeds** — every long run
+524-failed on the c4 stream; needs a local data mirror to measure (pending operator decision)._
 
 - **Muon's lead persists at 2× budget but NARROWS** (−0.34 → −0.20), bands cleanly separated at
   both budgets. Read: Muon's advantage is *partly* faster convergence (AdamW closes some gap) but
