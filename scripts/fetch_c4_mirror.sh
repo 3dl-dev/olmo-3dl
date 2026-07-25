@@ -2,7 +2,7 @@
 # Resumable c4/gpt2 mirror fetch — keeps resuming through olmo-data.org 524s until each file
 # reaches its exact expected size. Idempotent; safe to re-run. Target = tank (pod-readable).
 set -uo pipefail
-MIRROR="${MIRROR:-/data/training/olmo-3dl/c4-mirror}"; mkdir -p "$MIRROR"
+MIRROR="${MIRROR:-/data/huggingface/c4-mirror}"; mkdir -p "$MIRROR"
 BASE=http://olmo-data.org/examples/c4-en/gpt2
 # file:expected_bytes
 FILES=( "c4-validation.00000-00008.npy:348067804" "c4-train.00000-00099.npy:34111721038" )

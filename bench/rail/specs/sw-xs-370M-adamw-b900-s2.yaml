@@ -2,4 +2,4 @@ name: sw-xs-370M-adamw-b900-s2
 gpus: 1
 image: olmo3-bench-v4
 outputs: sw-xs-370M-adamw-b900-s2
-command: python /opt/olmo-3dl/bench/train_olmo3.py sw-xs-370M-adamw-b900-s2 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --data-root /data/training/olmo-3dl/c4-mirror --model-factory olmo3_370M --optimizer adamw --lr 1e-3 --rank-microbatch-size 4096 --max-steps 900 --seed 2 --save-folder /outputs
+command: python /opt/olmo-3dl/bench/train_olmo3.py sw-xs-370M-adamw-b900-s2 --attn-backend torch --warmup-steps 100 --downstream --eval-interval 300 --no-checkpoints --data-root /data/huggingface/c4-mirror --model-factory olmo3_370M --optimizer adamw --lr 1e-3 --rank-microbatch-size 4096 --max-steps 900 --seed 2 --save-folder /outputs
