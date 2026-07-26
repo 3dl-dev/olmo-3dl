@@ -1,6 +1,11 @@
 # olmo3-bench rail environment — reproduces the trainer venv that produced the
 # Muon arm (olmo_core 2.5.0 @ fa6c501 + dion 0.1.0 @ dd6c02f).
 #
+# v5 (2026-07-26): deps UNCHANGED from v4 — this bump is a CODE change only. Adds the
+# MLA attention arm (bench/mla.py + `--attn {gqa,mla}` in bench/train_olmo3.py). Rail env
+# names are immutable, so a code change to the baked-in bench/ COPY must go out under a new
+# tag (olmo3-bench-v5). --attn gqa is byte-identical to v4's baseline (verified by config hash).
+#
 # Built FROM the shared torch base (torch + CUDA + numpy already pinned to the trainer,
 # per the rail guide) so this image is just our thin deps + code — fast build, small push,
 # layers dedup on the worker. Env names are IMMUTABLE on the rail: to change deps, bump the

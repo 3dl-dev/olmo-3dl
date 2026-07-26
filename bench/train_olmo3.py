@@ -172,6 +172,59 @@ def _build_optim(opts):
         raise ValueError(f"unknown optimizer arm: {opts.optimizer}")
 
 
+def _swap_in_mla(model_config, opts) -> None:
+    """In-place swap of every attention sequence_mixer in the model for MLA (Arm #2).
+
+    ONLY the attention block changes. We copy the shared, architecture-defining fields off
+    the baseline ``AttentionConfig`` (n_heads / head_dim / rope / qk_norm / sliding_window /
+    dtype) so MLA inherits the exact OLMo3 head count, RoPE, latent-norm impl and per-layer
+    sliding-window pattern the GQA baseline uses. Everything else (norms, feed-forward,
+    optimizer, schedule, data order, init seed) is untouched — the matched-arm contract.
+
+    NOTE: for --attn gqa this function is NEVER called, so the gqa arm is byte-identical to
+    the pre-MLA harness (same TransformerConfig the noise floor was run on).
+    """
+    from olmo_core.nn.attention import AttentionConfig
+
+    try:
+        from mla import MLAAttentionConfig  # script dir (bench/) is on sys.path under torchrun
+    except ImportError:
+        from bench.mla import MLAAttentionConfig
+
+    def to_mla(attn: "AttentionConfig") -> "MLAAttentionConfig":
+        if not isinstance(attn, AttentionConfig):
+            raise ValueError(f"--attn mla expects a baseline AttentionConfig, got {type(attn).__name__}")
+        return MLAAttentionConfig(
+            n_heads=attn.n_heads,
+            head_dim=attn.head_dim,
+            rope=attn.rope,
+            qk_norm=attn.qk_norm,
+            sliding_window=attn.sliding_window,
+            dtype=attn.dtype,
+            kv_lora_rank=opts.mla_kv_lora_rank,
+            q_lora_rank=opts.mla_q_lora_rank,
+            qk_rope_head_dim=opts.mla_qk_rope_head_dim,
+        )
+
+    def swap_block(block) -> None:
+        if getattr(block, "sequence_mixer", None) is not None and isinstance(
+            block.sequence_mixer, AttentionConfig
+        ):
+            block.sequence_mixer = to_mla(block.sequence_mixer)
+
+    blocks = model_config.block
+    if isinstance(blocks, dict):
+        for b in blocks.values():
+            swap_block(b)
+    else:
+        swap_block(blocks)
+
+    overrides = getattr(model_config, "block_overrides", None)
+    if overrides:
+        for b in overrides.values():
+            swap_block(b)
+
+
 def build_config(opts, overrides: List[str]) -> ExperimentConfig:
     save_folder = opts.save_folder or f"/data/training/olmo-3dl/checkpoints/{opts.run_name}"
     work_dir = opts.work_dir or "/data/training/olmo-3dl/dataset-cache"
@@ -190,7 +243,15 @@ def build_config(opts, overrides: List[str]) -> ExperimentConfig:
         fkwargs["attn_backend"] = opts.attn_backend
     model_config = factory(vocab_size=tokenizer_config.padded_vocab_size(), **fkwargs)
 
-    log.info(f"tokenizer={opts.tokenizer} train_paths={train_paths}")
+    # --- Attention arm swap -----------------------------------------------------------
+    # gqa (default): leave model_config untouched -> byte-identical to the baseline.
+    # mla: replace ONLY the attention sequence_mixer with Multi-head Latent Attention.
+    if opts.attn == "mla":
+        _swap_in_mla(model_config, opts)
+    elif opts.attn != "gqa":
+        raise ValueError(f"unknown attention arm: {opts.attn}")
+
+    log.info(f"attn={opts.attn} tokenizer={opts.tokenizer} train_paths={train_paths}")
     dataset_config = NumpyFSLDatasetConfig(
         paths=train_paths,
         sequence_length=opts.sequence_length,
@@ -325,6 +386,16 @@ def parser_args():
                    help="tokens; drop to 4*1024 if OOM on the A4500 (20GB).")
     p.add_argument("--lr", type=float, default=1e-3, help="AdamW baseline LR (ignored by --optimizer muon).")
     # --- Arm selection --------------------------------------------------------------
+    p.add_argument("--attn", type=str, default="gqa", choices=["gqa", "mla"],
+                   help="gqa = BASELINE attention (byte-identical to pre-MLA harness). "
+                        "mla = Arm #2: Multi-head Latent Attention (DeepSeek-V2). Swaps ONLY "
+                        "the attention block; norms/optimizer/schedule/data unchanged.")
+    p.add_argument("--mla-kv-lora-rank", type=int, default=None,
+                   help="MLA compressed-KV latent dim (d_c). Default: 4 * head_dim.")
+    p.add_argument("--mla-q-lora-rank", type=int, default=None,
+                   help="MLA compressed-query latent dim. Default: None (project query directly).")
+    p.add_argument("--mla-qk-rope-head-dim", type=int, default=None,
+                   help="MLA decoupled-RoPE per-head dim. Default: head_dim // 2.")
     p.add_argument("--optimizer", type=str, default="adamw", choices=["adamw", "muon"],
                    help="adamw = BASELINE arm (noise floor). muon = Arm #1 (needs olmo_core>=2.5.0 + dion).")
     p.add_argument("--muon-lr", type=float, default=None,
