@@ -1,0 +1,5 @@
+name: mla-smoke-60M-s0
+gpus: 1
+image: olmo3-bench-v5
+outputs: mla-smoke-60M-s0
+command: python /opt/olmo-3dl/bench/train_olmo3.py mla-smoke-60M-s0 --model-factory olmo3_60M --attn mla --attn-backend torch --tokenizer gpt2 --data-root /data/huggingface/c4-mirror --optimizer adamw --lr 1e-3 --max-steps 80 --warmup-steps 20 --eval-interval 40 --downstream --no-checkpoints --seed 0 --save-folder /outputs
