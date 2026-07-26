@@ -46,8 +46,12 @@ tested, always with non-overlapping seed bands.** Setup: matched-arm (only the o
 differs), olmo3 presets, c4/gpt2 smoke data, torch SDPA, cosine+warmup, 3 seeds; referenced to a
 3-seed baseline noise floor (σ≈0.006–0.02 CE).
 
-1. **Cross-scale, and the advantage GROWS as scale shrinks:** Δ(muon−adamw) = **−0.50 @60M** vs
-   **−0.34 @190M** (both @900 steps, 3 seeds). Extrapolating up is the open question (see caveat).
+1. **Cross-scale, and the advantage PLATEAUS as scale grows (does NOT vanish):** Δ(muon−adamw) @900
+   steps, 3 seeds each — **−0.50 @60M → −0.34 @190M → −0.31 @370M** (adamw 3.949±0.013 vs muon
+   3.639±0.012 at 370M, bands ~22σ apart). The steep drop is 60M→190M; 190M→370M is nearly flat.
+   So Muon's edge is largest at tiny scale but **stabilizes around −0.3, not toward zero** — the
+   encouraging read for whether it pays off at OLMo-4 scale. hellaswag also favors Muon at 370M
+   (0.275 vs 0.264) and is now climbing above chance as scale grows.
 2. **~2× compute-efficient, with a residual quality edge.** 190M efficiency curve (muon−adamw):
    Δ **−0.34 @900 → −0.20 @1800 → −0.15 @2700**. The gap *narrows* with budget (so part of Muon's
    win is faster convergence) but does *not* close (bands still separated at 2700) — a real
@@ -59,11 +63,11 @@ differs), olmo3 presets, c4/gpt2 smoke data, torch SDPA, cosine+warmup, 3 seeds;
    0.274 @190M/1800), though it's near chance at this budget — loss is the sensitive signal.
 
 **Caveats (what this is NOT):** c4/gpt2 smoke data + torch SDPA — this is the *methodology* and a
-strong small-scale signal, **not** the faithful Dolma3/dolma2 flow. **370M unmeasured** (0 clean
-seeds — the streamed c4 source 524-throttled every long run to death). @2700 muon rests on 1 seed
-for the same reason.
+strong small-scale signal, **not** the faithful Dolma3/dolma2 flow. **370M now measured** (3 seeds
+each, via the local mirror — see below). Next: faithful Dolma3 rerun of the winners; 1B
+scale-check vs released OLMo 2 1B.
 
-**Local c4 mirror (set up 2026-07-25, unblocks 370M).** The c4 data is now being mirrored to
+**Local c4 mirror (set up 2026-07-25, unblocked 370M).** The c4 data is now being mirrored to
 `/data/training/olmo-3dl/c4-mirror/` (tank, pod-readable) via `scripts/fetch_c4_mirror.sh`
 (resumable through 524s). It is the **byte-identical** file, so `--data-root <mirror>` is fully
 matched to the streamed runs — no comparability loss. All specs regenerated with `--data-root`
