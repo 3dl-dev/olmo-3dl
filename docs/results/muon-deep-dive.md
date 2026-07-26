@@ -77,6 +77,34 @@ re-run the 8 gap specs — `sw-xs-370M-{adamw,muon}-b900-s{0,1,2}` (6) and
 at 60M/190M already stands (same data). Then: faithful Dolma3 rerun of the winners; 1B
 scale-check vs released OLMo 2 1B.
 
+**Dolma3 faithful-flow mirror — wired, blocked on host download (2026-07-26, olmo3dl-5e7).**
+`scripts/fetch_dolma3_mirror.sh` (same resumable-wget pattern as the c4 mirror) targets
+`/data/huggingface/dolma3-mirror/common_crawl/religion/{000000,000001}.npy` (+ `.csv.gz`
+doc-index each) as the FIXED matched-arm train set, `000002.npy` held out for `--lm-eval`
+(~34.5GB total; sizes verified via HEAD request against olmo-data.org). Picked `religion`
+over the harness's stale in-code default (`olmocr_science_pdfs/science_math_and_technology/
+000000.npy`, a single 235GB file) and over `common_crawl/science_math_and_technology`
+(shard 000000 alone is 117GB) — neither fetches in a bounded window; `religion` shards run
+~11GB each. New rail spec `bench/rail/specs/smoke-dolma3-60M-s0.yaml` (olmo3_60M,
+`--tokenizer dolma2 --data-root /data/huggingface/dolma3-mirror --data-glob
+common_crawl/religion/000000.npy common_crawl/religion/000001.npy --eval-glob
+common_crawl/religion/000002.npy --lm-eval --downstream`, 60 steps) was submitted via `gpu
+submit --priority low` to verify the wiring: **confirmed the CLI path is correct** — model
+build, dolma2 tokenizer (vocab 100352), optimizer all constructed fine, and it fails
+*only* at `NumpyFSLDatasetConfig` file-stat time with `FileNotFoundError` on the exact
+expected mirror path (`/data/huggingface/dolma3-mirror/common_crawl/religion/000000.npy`)
+— i.e. the failure is "data not mirrored yet," not a code/argument bug. **Blocked:** rail
+pods mount `/data/huggingface` **read-only** (confirmed empirically with a probe job —
+`mkdir`/`touch` there both hit `Read-only file system`), and this agent's sandboxed worktree
+has no network route to the trainer/mainframe host (`ssh trainer` → "No route to host";
+its Tailscale hostname also times out) — so the actual mirror population (which must
+write host-level tank storage, same as how the c4 mirror was populated) could not be
+started from here. **Next action needed:** someone with real SSH/host access to the
+trainer must run `scripts/fetch_dolma3_mirror.sh` there (background/nohup, resumable) to
+populate the mirror; once landed, resubmit the smoke under a fresh name (`smoke-dolma3-60M-s0`
+is burned — a failed rail job name can't be reused) to get the real loss-descends +
+lm-eval-works proof.
+
 ## Results (rolling — updated by check-ins)
 
 **2026-07-22 — BLOCKED: rail disk full (worker + registry). Daemon PAUSED.**

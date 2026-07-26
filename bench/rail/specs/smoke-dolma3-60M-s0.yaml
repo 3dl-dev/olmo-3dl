@@ -1,0 +1,5 @@
+name: smoke-dolma3-60M-s0
+gpus: 1
+image: olmo3-bench-v4
+outputs: smoke-dolma3-60M-s0
+command: python /opt/olmo-3dl/bench/train_olmo3.py smoke-dolma3-60M-s0 --model-factory olmo3_60M --attn-backend torch --tokenizer dolma2 --data-root /data/huggingface/dolma3-mirror --data-glob common_crawl/religion/000000.npy common_crawl/religion/000001.npy --eval-glob common_crawl/religion/000002.npy --optimizer adamw --lr 1e-3 --max-steps 60 --warmup-steps 10 --eval-interval 30 --downstream --lm-eval --no-checkpoints --seed 0 --save-folder /outputs
