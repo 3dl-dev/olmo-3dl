@@ -96,3 +96,76 @@ correctness verdict rests on checks 2-4 in the venv, which do not depend on it.
 /data/training/olmo-3dl/venv/bin/python bench/tests/mla_reference_check.py   # checks 2,3,4
 /data/training/olmo-3dl/venv/bin/python bench/tests/mla_train_smoke.py       # check 1
 ```
+
+---
+
+# Addendum (olmo3dl-ed2) — compiled-bf16 faithfulness on-GPU
+
+**Closes the gap adversarial review olmo3dl-143 (finding #2) flagged.** b0e's
+`mla_reference_check.py` and 143's `mla_scale_check.py` both run EAGER, fp64/fp32, on **CPU**;
+`mla_train_smoke.py` is fp32-CPU loss-descent only. NONE exercise the ACTUAL verdict path da0
+takes: **torch.compile + bf16** over MLA's split / cat / `k_rope.expand` → SDPA
+(`train_olmo3.py`: `compile_model=True`, FSDP `param_dtype=bfloat16`). ea3's rail smoke
+`mla-smoke-60M-a2` already ruled out GROSS corruption (CE 10.89→7.65 under compile+FSDP). This
+addendum is the FINER assertion: the compiled-bf16 MLA forward is NUMERICALLY FAITHFUL, not
+merely "it descends".
+
+`bench/tests/mla_compile_check.py` builds the real `MLAAttention` directly from the baked
+`bench/mla.py` at the OLMo3 preset attention geometry (60M: d=384,H=8; 190M: d=768,H=12) and
+compares three quantities, all **relative to output magnitude** so the noise bands and the teeth
+band are directly comparable:
+
+1. **compile effect** — compiled-bf16 forward vs eager-bf16 forward (torch.compile must not
+   change numerics beyond inductor bf16 reassociation noise).
+2. **bf16 band** — eager-bf16 forward vs eager-fp32 forward (the bf16 rounding floor).
+3. **discrimination (teeth)** — b0e's deliberately-wrong references (rope-on-nope, gqa-collapse)
+   must still diverge from the correct forward WELL ABOVE both noise bands, so the bf16
+   tolerance is not so loose it would hide a real bug.
+
+Building the module directly (rather than the full transformer) still exercises the compile+bf16
+path over exactly the MLA ops — the point of the check.
+
+### CPU pre-flight (indicative only — NOT the verdict)
+
+Run in the workshop CPU venv to validate the harness before spending a GPU lease:
+
+| preset | compile effect (rel) | bf16 band (rel) | teeth min (rel) | ref-sanity (fp64 vs fp32) |
+|---|---|---|---|---|
+| 60M  | 9.12e-04 | 5.31e-03 | 6.30e-01 | 2.05e-06 |
+| 190M | 2.24e-03 | 1.22e-02 | 8.97e-01 | 3.43e-06 |
+
+Teeth diverge ~2 orders of magnitude above the noise even on CPU. **But CPU is not the verdict
+path** (no inductor GPU kernels, no GPU SDPA), so the authoritative numbers are the GPU run below.
+
+### GPU run (authoritative)
+
+Rail spec `bench/rail/specs/mla-compile-check-ed2.yaml` — image `olmo3-bench-v5` (baked
+`bench.mla`), inline base64 command (no image rebuild), `gpus:1`, `--priority low`,
+`-submitter olmo-3dl`. Job **`mla-compile-check-ed2`**.
+
+The first submission (`mla-compile-check-ed2`) crashed with `NameError: __file__` — the
+inline `python -c` invocation left `__file__` undefined while the script's sys.path block
+referenced it eagerly. Fixed with no image rebuild by defining `__file__` in the inline
+command; resubmitted as **`mla-compile-check-ed2-v2`** (device=cuda, torch 2.13.0+cu130).
+
+| preset | compile effect (rel) | bf16 band (rel) | teeth min (rel) | ref-sanity (fp64 vs fp32) |
+|---|---|---|---|---|
+| 60M  | **0.000e+00** | 6.393e-03 | 6.578e-01 | 1.901e-06 |
+| 190M | **2.016e-03** | 1.013e-02 | 8.527e-01 | 3.104e-06 |
+
+**VERDICT: GREEN — compiled-bf16 MLA is FAITHFUL.** compile effect ≤ bf16 band at both
+presets (at 60M the compiled and eager bf16 forwards are bitwise-equal); teeth (rope-on-nope,
+gqa-collapse) diverge 0.66–0.85, ≥10× the noise band and far above the 2.6e-2 discrimination
+floor, so the tolerance is meaningful, not vacuous. The compile+bf16 path introduces nothing
+beyond expected bf16 rounding. Matched-arm-neutral (same for the GQA baseline). 143 finding #2
+closed on-GPU.
+
+### Reproduce
+
+```bash
+# GPU (rail): submit the baked-image inline check
+gpu submit -spec bench/rail/specs/mla-compile-check-ed2.yaml -priority low -submitter olmo-3dl
+gpu logs mla-compile-check-ed2
+# CPU pre-flight (harness sanity only):
+/data/training/olmo-3dl/venv/bin/python bench/tests/mla_compile_check.py
+```
