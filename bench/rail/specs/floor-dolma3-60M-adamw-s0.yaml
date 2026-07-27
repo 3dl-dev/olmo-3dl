@@ -1,0 +1,5 @@
+name: floor-dolma3-60M-adamw-s0
+gpus: 1
+image: olmo3-bench-v5
+outputs: floor-dolma3-60M-adamw-s0
+command: python /opt/olmo-3dl/bench/train_olmo3.py floor-dolma3-60M-adamw-s0 --model-factory olmo3_60M --attn-backend torch --max-steps 900 --warmup-steps 100 --eval-interval 300 --optimizer adamw --lr 1e-3 --attn gqa --tokenizer dolma2 --data-root /data/huggingface/dolma3-mirror --data-glob common_crawl/religion/000000.npy common_crawl/religion/000001.npy --eval-glob common_crawl/religion/000002.npy --lm-eval --downstream --no-checkpoints --seed 0 --save-folder /outputs
