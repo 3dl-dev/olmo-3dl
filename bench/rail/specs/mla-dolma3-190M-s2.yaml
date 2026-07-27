@@ -1,0 +1,5 @@
+name: mla-dolma3-190M-s2
+gpus: 1
+image: olmo3-bench-v5
+outputs: mla-dolma3-190M-s2
+command: python /opt/olmo-3dl/bench/train_olmo3.py mla-dolma3-190M-s2 --model-factory olmo3_190M --attn-backend torch --max-steps 900 --warmup-steps 100 --eval-interval 300 --optimizer adamw --lr 1e-3 --attn mla --tokenizer dolma2 --data-root /data/huggingface/dolma3-mirror --data-glob common_crawl/religion/000000.npy common_crawl/religion/000001.npy --eval-glob common_crawl/religion/000002.npy --lm-eval --downstream --no-checkpoints --seed 2 --save-folder /outputs
